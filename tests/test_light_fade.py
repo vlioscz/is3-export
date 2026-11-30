@@ -27,6 +27,7 @@ class _Coordinator:
 
     def __init__(self, level: int | None = 0) -> None:
         self.config_entry = SimpleNamespace(entry_id="abc", title="Unit")
+        self.unit_device_id = "unit-device"
         self.reads_supported = True
         self.values: dict[int, int] = {} if level is None else {DIMMER.address: level}
         self.fading_at: int | None = None

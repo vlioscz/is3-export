@@ -311,6 +311,9 @@ class Is3Coordinator(DataUpdateCoordinator[Is3Data]):
         # What the unit says about itself, refreshed each cycle for diagnostics.
         self.unit_state: UnitState | None = None
         self._unit_state_listeners: list[CALLBACK_TYPE] = []
+        # The central unit's device registry id, once setup has registered it:
+        # module devices name it as their parent.
+        self.unit_device_id: str | None = None
         self.reads_supported = False
         self._values: dict[int, int] = {}
         self._seeded = False

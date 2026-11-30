@@ -18,10 +18,11 @@ which is why the unit pushes events for addresses that never appear here.
 
 from __future__ import annotations
 
+import base64
 import logging
 from pathlib import Path
 
-from aiohttp import BasicAuth, ClientError, ClientSession, DigestAuthMiddleware
+from aiohttp import ClientError, ClientSession, DigestAuthMiddleware
 
 from .const import EXPORT_URL_PATH
 from .export import Is3Export, parse_export
@@ -60,6 +61,20 @@ def export_url(host: str, http_port: int) -> str:
     return f"http://{host}:{http_port}{EXPORT_URL_PATH}"
 
 
+def basic_auth_header(username: str, password: str | None) -> str:
+    """The Authorization header for Basic credentials (RFC 7617, UTF-8).
+
+    Built here rather than with aiohttp: its ``BasicAuth`` and the ``auth=``
+    argument are deprecated from aiohttp 3.14 on, and the replacement it
+    offers, ``encode_basic_auth``, does not exist in the aiohttp of older
+    Home Assistant releases.  This is the same encoding, on any of them.
+    """
+    if ":" in username:
+        raise Is3ExportAuthError('A user name cannot contain ":" (RFC 7617)')
+    credentials = f"{username}:{password or ''}".encode()
+    return "Basic " + base64.b64encode(credentials).decode("ascii")
+
+
 def read_export_file(path: Path) -> Is3Export:
     """Read and parse an export file from disk."""
     try:
@@ -78,10 +93,12 @@ async def async_fetch_export(
 ) -> Is3Export:
     """Download and parse the export straight from the unit."""
     url = export_url(host, http_port)
-    auth = BasicAuth(username, password) if username else None
+    headers = (
+        {"Authorization": basic_auth_header(username, password)} if username else None
+    )
 
     try:
-        response = await session.get(url, auth=auth, timeout=FETCH_TIMEOUT)
+        response = await session.get(url, headers=headers, timeout=FETCH_TIMEOUT)
         if response.status == HTTP_UNAUTHORIZED:
             raw = await _async_fetch_with_digest(url, response, username, password)
         else:

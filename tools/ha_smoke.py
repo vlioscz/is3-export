@@ -121,6 +121,20 @@ async def main() -> int:
     missing = len(registered) - len(disabled) - len(states)
     print(f"enabled but with no state: {missing}")
 
+    # Every module device hangs off the central unit.  How the parent is named
+    # changed in Home Assistant 2026.8 (via_device_id); a module left without
+    # one means the link was lost on the way.
+    from homeassistant.helpers import device_registry as dr
+
+    devices = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    unit = [d for d in devices if (entry.domain, entry.entry_id) in d.identifiers]
+    modules = [d for d in devices if d not in unit]
+    orphans = [d.name for d in modules if not unit or d.via_device_id != unit[0].id]
+    print(f"devices: {len(unit)} unit, {len(modules)} modules, {len(orphans)} not under the unit")
+    tree_broken = len(unit) != 1 or bool(orphans)
+    if tree_broken:
+        print(f"FAILURE: device tree, unit devices={len(unit)}, orphans={orphans[:5]}")
+
     status = hass.states.get("sensor.live_unit_unit_status")
     if status is None:
         status = next((s for s in states if s.entity_id.endswith("unit_status")), None)
@@ -132,8 +146,8 @@ async def main() -> int:
         print("\nread-only: skipping the writes")
         await hass.config_entries.async_unload(entry.entry_id)
         await hass.async_stop()
-        return 0
-    return await exercise(hass, entry)
+        return 1 if tree_broken else 0
+    return await exercise(hass, entry) or int(tree_broken)
 
 
 async def exercise(hass, entry) -> int:

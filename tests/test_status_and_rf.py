@@ -15,6 +15,7 @@ from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 
 from custom_components.is3_export.binary_sensor import Is3BinarySensor
 from custom_components.is3_export.const import DOMAIN
+from custom_components.is3_export.entity import VIA_DEVICE_ID
 from custom_components.is3_export.export import (
     Is3Entry,
     enabled_by_default,
@@ -40,6 +41,7 @@ class _Coord:
         title = "Unit"
 
     config_entry = _Entry()
+    unit_device_id = "unit-device"
     values: dict[int, int] = {}
 
 
@@ -75,7 +77,10 @@ def test_rf_device_groups_under_its_own_device(export) -> None:
     assert is_rf_button(button)
     sensor = Is3BinarySensor(_Coord(), button)
     assert sensor.device_info["identifiers"] == {(DOMAIN, "mod_0D0009")}
-    assert sensor.device_info["via_device"] == (DOMAIN, "mod")
+    if VIA_DEVICE_ID:
+        assert sensor.device_info["via_device_id"] == "unit-device"
+    else:
+        assert sensor.device_info["via_device"] == (DOMAIN, "mod")
 
 
 def test_low_battery_input_is_a_battery_sensor(export) -> None:

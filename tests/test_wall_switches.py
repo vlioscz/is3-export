@@ -17,6 +17,7 @@ from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.const import PERCENTAGE
 
 from custom_components.is3_export.const import DOMAIN
+from custom_components.is3_export.entity import VIA_DEVICE_ID
 from custom_components.is3_export.export import (
     PLATFORM_EVENT,
     PLATFORM_SENSOR,
@@ -113,6 +114,7 @@ class _Coord:
         title = "Unit"
 
     config_entry = _Entry()
+    unit_device_id = "unit-device"
     values: dict[int, int] = {}
 
 
@@ -193,4 +195,7 @@ def test_each_switch_is_its_own_device_under_the_unit(export) -> None:
     assert hall_temp.device_info["identifiers"] != bath_hum.device_info["identifiers"]
     # The module hangs off the central unit (the config entry's own device).
     assert hall_temp.device_info["identifiers"] == {(DOMAIN, f"wall_{WSB3_20}")}
-    assert hall_temp.device_info["via_device"] == (DOMAIN, "wall")
+    if VIA_DEVICE_ID:
+        assert hall_temp.device_info["via_device_id"] == "unit-device"
+    else:
+        assert hall_temp.device_info["via_device"] == (DOMAIN, "wall")

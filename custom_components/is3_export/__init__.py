@@ -153,7 +153,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: Is3ConfigEntry) -> bool:
     await coordinator.async_config_entry_first_refresh()
 
     entry.runtime_data = coordinator
-    _register_unit_device(hass, entry)
+    coordinator.unit_device_id = _register_unit_device(hass, entry)
     if pulses := uncounted_meter_pulses(coordinator.data.export):
         # Said once at setup, not as a repair card: it is a naming heuristic and
         # the conversion may already be handled in Home Assistant, so it must not
@@ -171,20 +171,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: Is3ConfigEntry) -> bool:
     return True
 
 
-def _register_unit_device(hass: HomeAssistant, entry: Is3ConfigEntry) -> None:
-    """Register the central unit as a device.
+def _register_unit_device(hass: HomeAssistant, entry: Is3ConfigEntry) -> str:
+    """Register the central unit as a device, and return its registry id.
 
     Module devices -- wall switches, relay boards -- point at it as their parent,
     so it is created up front rather than left to whichever entity happens to be
-    the first to mention it.
+    the first to mention it.  Newer Home Assistant takes the parent by this id.
     """
-    dr.async_get(hass).async_get_or_create(
+    return dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
         identifiers={(DOMAIN, entry.entry_id)},
         manufacturer=MANUFACTURER,
         model=MODEL,
         name=entry.title,
-    )
+    ).id
 
 
 def _prune_orphan_entities(

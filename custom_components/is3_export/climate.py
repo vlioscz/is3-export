@@ -90,6 +90,12 @@ class Is3Climate(CoordinatorEntity[Is3Coordinator], ClimateEntity):
     """A heating zone on the central unit."""
 
     _attr_has_entity_name = True
+    # Home Assistant 2026.11 renamed the temperature members to native_*, and
+    # the old names stop working in 2027.11.  Both are provided: a release that
+    # has the native ones reads only those, and does not report a class that
+    # provides both; an older one, back to the minimum in hacs.json, reads the
+    # old ones.  The old names only pass through to the native ones.
+    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_target_temperature_step = TEMP_STEP
     _attr_min_temp = MIN_TEMP
@@ -118,7 +124,7 @@ class Is3Climate(CoordinatorEntity[Is3Coordinator], ClimateEntity):
         # superseded steps aside.
         self._setpoint_lock = asyncio.Lock()
         self._setpoint_request: object | None = None
-        # The setpoint asked for while it is on its way; see target_temperature.
+        # The setpoint asked for while it is on its way; see native_target_temperature.
         self._setpoint_wanted: int | None = None
 
         # Cooling is offered only where the zone actually has a cooling output
@@ -161,12 +167,22 @@ class Is3Climate(CoordinatorEntity[Is3Coordinator], ClimateEntity):
         return value / TEMP_SCALE
 
     @property
-    def current_temperature(self) -> float | None:
+    def native_current_temperature(self) -> float | None:
         """The measured temperature in the zone."""
         return self._temperature(self.controller.actual)
 
     @property
+    def current_temperature(self) -> float | None:
+        """The same, for Home Assistant before 2026.11; see the unit above."""
+        return self.native_current_temperature
+
+    @property
     def target_temperature(self) -> float | None:
+        """The same, for Home Assistant before 2026.11; see the unit above."""
+        return self.native_target_temperature
+
+    @property
+    def native_target_temperature(self) -> float | None:
         """The setpoint in force for the active mode: heat, or its own cool one.
 
         While a setpoint is on its way -- seconds, see _async_write_setpoint --
@@ -234,7 +250,7 @@ class Is3Climate(CoordinatorEntity[Is3Coordinator], ClimateEntity):
         One write at a time per zone, and only the newest one: each takes
         seconds, and calls arriving meanwhile used to overlap and overwrite
         each other's read-back.  The newest is also what shows, from the moment
-        it is asked for -- see target_temperature.
+        it is asked for -- see native_target_temperature.
         """
         temperature = kwargs.get(ATTR_TEMPERATURE)
         if temperature is None:

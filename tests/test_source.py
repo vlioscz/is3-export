@@ -20,6 +20,7 @@ from custom_components.is3_export.source import (
     Is3ExportAuthError,
     Is3ExportError,
     async_fetch_export,
+    basic_auth_header,
     export_url,
     read_export_file,
 )
@@ -132,6 +133,30 @@ def test_wrong_password_is_reported_as_auth() -> None:
     """Rejected credentials are an auth problem, not a parse problem."""
     with pytest.raises(Is3ExportAuthError, match="rejected"):
         run(_fetch("basic", USER, "wrong"))
+
+
+def test_basic_credentials_use_no_deprecated_aiohttp_api() -> None:
+    """aiohttp 3.14 deprecates BasicAuth and auth=; the header is built by hand,
+    the way its replacement builds it, so every aiohttp a supported Home
+    Assistant ships sees the same request and none of them warns."""
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        export = run(_fetch("basic", USER, PASSWORD))
+    assert len(export.entries) == 2
+
+    if hasattr(aiohttp, "encode_basic_auth"):
+        for user, password in ((USER, PASSWORD), ("admin", "heslo-ěšč"), ("a", "")):
+            assert basic_auth_header(user, password) == aiohttp.encode_basic_auth(
+                user, password
+            )
+
+
+def test_a_colon_in_the_user_name_is_an_auth_error() -> None:
+    """Basic cannot carry it; said as a credentials problem, not a crash."""
+    with pytest.raises(Is3ExportAuthError, match="cannot contain"):
+        run(_fetch("basic", "ad:min", PASSWORD))
 
 
 def test_missing_file_is_reported(tmp_path) -> None:

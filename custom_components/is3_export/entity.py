@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from homeassistant.helpers.device_registry import DeviceInfo
+import inspect
+from typing import Any
+
+from homeassistant.helpers.device_registry import DeviceInfo, DeviceRegistry
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN, MANUFACTURER, MODEL
@@ -14,6 +17,22 @@ from .export import (
     module_of,
     visible_by_default,
 )
+
+# Home Assistant 2026.8 takes a device's parent by its registry id
+# (via_device_id).  Naming the parent by identifier (via_device) is reported
+# from 2026.9 and stops working in 2027.8, but it is all a release before 2026.8
+# -- back to the minimum in hacs.json -- understands, so the choice is made by
+# what the running release accepts.
+VIA_DEVICE_ID = (
+    "via_device_id" in inspect.signature(DeviceRegistry.async_get_or_create).parameters
+)
+
+
+def parent_device(coordinator: Is3Coordinator) -> dict[str, Any]:
+    """The device info fields naming the central unit as a module's parent."""
+    if VIA_DEVICE_ID:
+        return {"via_device_id": coordinator.unit_device_id}
+    return {"via_device": (DOMAIN, coordinator.config_entry.entry_id)}
 
 
 class Is3Entity(CoordinatorEntity[Is3Coordinator]):
@@ -59,7 +78,7 @@ class Is3Entity(CoordinatorEntity[Is3Coordinator]):
                 manufacturer=MANUFACTURER,
                 model=model,
                 name=f"{model} {serial}",
-                via_device=(DOMAIN, config_entry_id),
+                **parent_device(coordinator),
             )
         else:
             self._attr_device_info = DeviceInfo(

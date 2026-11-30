@@ -37,6 +37,7 @@ class _Coord:
         title = "Unit"
 
     config_entry = _Entry()
+    unit_device_id = "unit-device"
     values: dict[int, int] = {}
 
 
