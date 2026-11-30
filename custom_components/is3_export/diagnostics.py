@@ -136,6 +136,12 @@ def _entry_diagnostics(entry: Is3Entry, values: dict[int, int]) -> dict[str, Any
     if (detector := detector_binary_class(entry)) is not None:
         flags.append(f"detector:{detector}")
 
+    # Stored as 32-bit two's complement; shown signed, so -3.71 degrees reads
+    # as -371 like the unit's own tools show it, not as 4294966925.
+    value = values.get(entry.address)
+    if value is not None and value > 0x7FFFFFFF:
+        value -= 0x100000000
+
     return {
         "address": entry.address_hex,
         "name": entry.name,
@@ -145,7 +151,7 @@ def _entry_diagnostics(entry: Is3Entry, values: dict[int, int]) -> dict[str, Any
         "space": f"0x{entry.space:02X}",
         "data_type": f"0x{entry.data_type:02X}",
         "platform": platform_of(entry),
-        "value": values.get(entry.address),
+        "value": value,
         "export_value": entry.value,
         "flags": flags,
     }

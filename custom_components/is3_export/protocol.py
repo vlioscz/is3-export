@@ -164,8 +164,18 @@ def parse_token(pkt: Packet) -> bytes | None:
 
 
 def clean_value(raw: int) -> int | None:
-    """Map a raw int32 to a value, or None for the unit's no-value markers."""
-    return None if (raw & 0xFFFFFFFF) >= NO_VALUE_THRESHOLD else raw
+    """Map a raw int32 to a value, or None for the unit's no-value markers.
+
+    The markers are the top of the *signed* range, 0x7FFFFFF0 to 0x7FFFFFFF.
+    Anything below zero is a real reading -- an outdoor temperature in winter
+    -- and comes back as its 32-bit two's complement, the form the rest of the
+    integration stores and turns back into a signed number where it shows one.
+    Masking before the marker test, as this once did, put every negative
+    number above the threshold and made sub-zero sensors unavailable.
+    """
+    if NO_VALUE_THRESHOLD <= raw <= 0x7FFFFFFF:
+        return None
+    return raw & 0xFFFFFFFF
 
 
 def parse_values(pkt: Packet, keys: list[int]) -> dict[int, int | None]:
